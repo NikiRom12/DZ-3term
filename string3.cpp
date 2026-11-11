@@ -2,15 +2,6 @@
 #include <fstream>
 using namespace std;
 
-bool isdigit(char c){
-	return c >= '0' && c <= '9';
-	}
-bool isletter(char c){
-	return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
-	}
-
-
-
 int main(){
 	ifstream fin("input.txt");
 	
@@ -35,24 +26,16 @@ int main(){
 			continue;
 			}
 		
-		bool ok = true;
-		
-		if(pos < mas.size()){
-			char c = mas[pos];
-			
-			if(isletter(c) || isdigit(c) || c == '+' || c == '-' || c == '.' || c == ','){
-				ok = false;
-				}
-			}
-		if(ok) {
+		if(pos == mas.size()){
 			sum += val;
 			hasword = true;
-			}
+		
 	
 	}
-	
-	if(!hasword) {cout<<"Error"<<endl; return 2;}
+}
+	if(!hasword) {cout<<"Error0"<<endl; return 2;}
 	
 	cout<<sum<<endl;
 	
-	}
+	
+}
