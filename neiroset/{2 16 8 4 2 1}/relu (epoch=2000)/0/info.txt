@@ -1,0 +1,4 @@
+Train accuracy: 50%
+Val accuracy: 50%
+Done!
+Time(no flags): 93.31
