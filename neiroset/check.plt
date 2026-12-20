@@ -1,10 +1,15 @@
-set size ratio -1
+set xlabel "x"
+set ylabel "y"
+
+
 unset key
 unset colorbox
 set palette defined (0 "blue", 1 "red")
 
 set multiplot layout 1,2
 
+
+set size ratio -1
 set title "True labels"
 plot "val_pred.txt" using 1:2:3 with points pt 7 ps 1.2 lc palette
 
