@@ -1,0 +1,4 @@
+Train accuracy: 99.9604%
+Val accuracy: 99.975%
+Done!
+Time(no flags): 110.038
