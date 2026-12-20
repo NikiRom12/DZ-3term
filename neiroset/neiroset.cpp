@@ -16,10 +16,28 @@ struct Point{
 	int mark;
 };
 
-
+double relu(double z) {
+	return max(0.0, z);
+}
 
 double sigmoid(double z){
 	return 1.0 / (1.0 + exp(-z));
+}
+
+void shuffle_data(vector<Point> &v){
+	random_device rd;
+	mt19937 gen(rd());
+	
+	shuffle(v.begin(), v.end(), gen);
+}
+
+void normalize_data(vector<Point> &v, double x_min, double x_max, double y_min, double y_max){
+	for(size_t i = 0; i < v.size(); i++){
+		double x = v[i].x;
+		double y = v[i].y;
+		v[i].x = (x-x_min)/(x_max - x_min);
+		v[i].y = (y-y_min)/(y_max - y_min);
+	}
 }
 
 
@@ -37,6 +55,8 @@ class Layer{
 	vector<double> h;
 	vector<double> x;
 	vector<double> delta;
+
+	vector<double> back;
 	
 	Layer(int in, int out, mt19937 &gen) : n_in(in), n_out(out), 
 	w(out, vector<double>(in, 0.0)), dw(out, vector<double>(in, 0.0)), 
@@ -66,8 +86,8 @@ class Layer{
 	}
 
 	//обратный проход
-	vector<double> backward(){
-		vector<double> back(n_in, 0.0);
+	vector<double>& backward(){
+		back.assign(n_in, 0.0);
 		for(int i = 0; i < n_out; i++){
 			db[i] = delta[i];
 			for(int j = 0; j < n_in; j++){
@@ -91,6 +111,7 @@ class Layer{
 class Nnet{
 	public:
 	vector<Layer> L;
+	vector<double> cur;
 	
 	Nnet(const vector<int> &sizes, mt19937 &gen){
 		for(size_t i = 1; i < sizes.size(); i++){
@@ -100,7 +121,7 @@ class Nnet{
 	
 	//прямой проход
 	double forward(const vector<double> &x){
-		vector<double> cur = x;
+		cur = x;
 		for(size_t i = 0; i < L.size(); i++){
 			L[i].forward(cur, i == L.size() - 1);
 			cur = L[i].h;
@@ -115,11 +136,13 @@ class Nnet{
 		
 		for(size_t i = 1; i <= L.size(); i++){
 			int index = L.size() - i;
-			vector<double> back = L[index].backward();
+			vector<double>& back = L[index].backward();
 			if(index > 0){
 				for(int j = 0; j < L[index - 1].n_out; j++){
 					double h_val = L[index - 1].h[j];
 					L[index - 1].delta[j] = (1.0 - h_val * h_val) * back[j];
+					//L[index - 1].delta[j] = (h_val > 0.0) ? back[j] : 0.0; //for relu
+					
 				}  
 			}
 		}
@@ -133,9 +156,12 @@ class Nnet{
  
  	//обучение сети
 	void train(Nnet &net, const vector<Point> &v, int k){
+		vector<double> coor(2);
 		for(int i = 0; i < k; i++){
 			for(auto &j : v){
-				net.forward({j.x, j.y});
+				coor[0] = j.x;
+				coor[1] = j.y;
+				net.forward(coor);
 				net.backward(j.mark);
 				net.new_val(eta);
 			}
@@ -162,29 +188,18 @@ class Nnet{
 	
 	double loss(Nnet &net, const vector<Point> &v){
 		double total = 0.0;
+		vector<double> coor(2);
 		for(const auto &pt : v){
-			double p = net.forward({pt.x, pt.y});
+			coor[0] = pt.x;
+			coor[1] = pt.y;
+			double p = net.forward(coor);
 			total += loss_function(p, pt.mark);
 		}
 		return total / v.size();
 	}
 
 
-void shuffle_data(vector<Point> &v){
-	random_device rd;
-	mt19937 gen(rd());
-	
-	shuffle(v.begin(), v.end(), gen);
-}
 
-void normalize_data(vector<Point> &v, double x_min, double x_max, double y_min, double y_max){
-	for(size_t i = 0; i < v.size(); i++){
-		double x = v[i].x;
-		double y = v[i].y;
-		v[i].x = (x-x_min)/(x_max - x_min);
-		v[i].y = (y-y_min)/(y_max - y_min);
-	}
-}
 
 int main(){
 	
@@ -268,15 +283,30 @@ int main(){
 	random_device rd;
 	mt19937 gen(rd());
 
-	
+	// Архитектура
 	Nnet net({2, 8, 8, 1}, gen);
 	
-	net.train(net, v_train, 1000);
+	int epoch = 2000;
+	int prev_pct = -1;
+	ofstream fout_loss("loss.txt");
+
+	for(int k = 0; k < epoch; k++){
+		net.train(net, v_train, 1);
+		fout_loss << k << " " << loss(net, v_train) << " " << loss(net, v_val) << '\n';
+
+		int pct = ((k + 1) * 100) / epoch;
+		if(pct != prev_pct){
+			cout << "\rProcess: " << pct << "%" << flush;
+			prev_pct = pct;
+		}
+	}
+	cout << '\n';
+	fout_loss.close();
 
 	cout << "Train accuracy: " << net.accuracy(net, v_train) << "%" << endl;
 	cout << "Val accuracy: " << net.accuracy(net, v_val) << "%" << endl;
 
-
+	// Сохраняем предсказания для валидационной выборки
 	ofstream fout_val("val_pred.txt");
 	for (const auto &pt : v_val) {
 		double p = net.forward({pt.x, pt.y});
@@ -285,13 +315,13 @@ int main(){
 	}
 	fout_val.close();
 
-	
-	ofstream fout_loss("loss.txt");
-	for(int k = 0; k < 1000; k++){
-		net.train(net, v_train, 1);                      
-		fout_loss << k << " " << loss(net, v_val) <<endl;      
-	}
-	fout_loss.close();
+	//~ ofstream fout_train("train_pred.txt");
+	//~ for (const auto &pt : v_train) {
+		//~ double p = net.forward({pt.x, pt.y});
+		//~ int pred = (p >= 0.5) ? 1 : 0;
+		//~ fout_train << pt.x << " " << pt.y << " " << pt.mark << " " << pred << "\n";
+	//~ }
+	//~ fout_train.close();
 
 	cout << "Done!" << endl;
 	
